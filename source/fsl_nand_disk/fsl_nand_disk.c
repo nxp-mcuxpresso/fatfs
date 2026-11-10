@@ -126,7 +126,11 @@ DRESULT nand_disk_ioctl(BYTE pdrv, BYTE cmd, void* buff)
             }
             break;
         case CTRL_SYNC:
-            if(dhara_map_sync(&map, NULL) != 0U)
+            /* dhara_map_sync() returns a signed int and reports failure with a
+             * negative value. Compare against a signed zero so the negative
+             * error code is not implicitly converted to an unsigned value
+             * (CERT INT31-C). */
+            if (dhara_map_sync(&map, NULL) != 0)
             {
                 result = RES_ERROR;
             }
@@ -136,13 +140,20 @@ DRESULT nand_disk_ioctl(BYTE pdrv, BYTE cmd, void* buff)
             }
             break;
         case CTRL_TRIM:
-            for(sector = ((DWORD *)buff)[0]; sector <= ((DWORD *)buff)[1]; sector++)
+            if (buff)
             {
-                if(dhara_map_trim(&map, sector, &err) < 0)
+                for (sector = ((DWORD *)buff)[0]; sector <= ((DWORD *)buff)[1]; sector++)
                 {
-                    result = RES_ERROR;
-                    break;
+                    if (dhara_map_trim(&map, (dhara_sector_t)sector, &err) < 0)
+                    {
+                        result = RES_ERROR;
+                        break;
+                    }
                 }
+            }
+            else
+            {
+                result = RES_PARERR;
             }
             break;
 
