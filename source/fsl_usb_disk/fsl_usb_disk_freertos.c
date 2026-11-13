@@ -174,7 +174,18 @@ DRESULT USB_HostMsdReadDisk(BYTE pdrv, BYTE *buff, LBA_t sector, UINT count)
 #if (defined(USB_HOST_CONFIG_BUFFER_PROPERTY_CACHEABLE) && (USB_HOST_CONFIG_BUFFER_PROPERTY_CACHEABLE)) ||\
     (defined(DATA_SECTION_IS_CACHEABLE) && (DATA_SECTION_IS_CACHEABLE))
 #if (defined(USB_HOST_CONFIG_BUFFER_PROPERTY_CACHEABLE) && (USB_HOST_CONFIG_BUFFER_PROPERTY_CACHEABLE))
-    if (((uint32_t)buff % USB_CACHE_LINESIZE == 0U) && (count * s_FatfsSectorSize % USB_CACHE_LINESIZE == 0U))
+
+    /* Check for potential overflow before computing transfer length */
+    if ((s_FatfsSectorSize == 0U) || (count > UINT32_MAX / s_FatfsSectorSize))
+    {
+        return RES_ERROR;
+    }
+
+    /* USB_CACHE_LINESIZE expands to a MAX() of plain int literals, so it is cast to
+     * uint32_t to avoid an implicit int to unsigned conversion (CERT INT31-C).
+     * The value is a positive power of two, so the cast is value preserving. */
+    if (((uint32_t)buff % (uint32_t)USB_CACHE_LINESIZE == 0U) &&
+        (count * s_FatfsSectorSize % (uint32_t)USB_CACHE_LINESIZE == 0U))
     {
         transferBuf = buff;
         sectorCount = count;
@@ -281,7 +292,11 @@ DRESULT USB_HostMsdWriteDisk(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT cou
         return RES_ERROR;
     }
 
-    if (((uint32_t)buff % USB_CACHE_LINESIZE == 0U) && (count * s_FatfsSectorSize % USB_CACHE_LINESIZE == 0U))
+    /* USB_CACHE_LINESIZE expands to a MAX() of plain int literals, so it is cast to
+     * uint32_t to avoid an implicit int to unsigned conversion (CERT INT31-C).
+     * The value is a positive power of two, so the cast is value preserving. */
+    if (((uint32_t)buff % (uint32_t)USB_CACHE_LINESIZE == 0U) &&
+        (count * s_FatfsSectorSize % (uint32_t)USB_CACHE_LINESIZE == 0U))
     {
         transferBuf = buff;
         sectorCount = count;
